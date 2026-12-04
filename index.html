@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PM 技能學習卡</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+/* VOICE: encouraging study desk, calm and focused
+   IDEA: a stack of study cards with a progress ledger
+   PICTURE: the live skill card itself — tabs for key points, 5-day plan, quiz
+   COLOUR/TYPE: paper white, ink, deep green #1F6B4F dominant, amber accent; Noto Sans TC
+   LAYOUT: skill list left, card right; stacks on phone */
+:root{color-scheme:light dark;--bg:light-dark(#F6F5F0,#121614);--card:light-dark(#FFFFFF,#1B201D);--ink:light-dark(#1B1F1D,#E8EDEA);--mute:light-dark(#5F6762,#9EA8A2);--line:light-dark(#E1E4DF,#2E3531);--pri:light-dark(#1F6B4F,#7DD3AE);--pri2:light-dark(#E4F2EB,#1B3029);--amb:light-dark(#8A5300,#F2B84B);--amb2:light-dark(#FFF3DC,#33290F);--bad:light-dark(#B42318,#FF8A80);--bad2:light-dark(#FDECEA,#3A1F1F)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:22px max(4vw,16px) 16px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+header h1{margin:0;font-size:clamp(24px,3vw,32px);font-weight:900;line-height:1.1}
+header p{margin:0;color:var(--mute);font-size:15px;flex:1}
+.today{background:var(--amb2);color:var(--amb);border-radius:10px;padding:10px 14px;font-size:15px;font-weight:500;max-width:520px}
+.today b{font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px;padding:20px max(4vw,16px) 40px;max-width:1280px;margin:auto}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header>
+  <h1>PM 技能學習卡</h1>
+  <p>選一個技能 → 讀重點 → 每天 15 分鐘做練習 → 小測驗檢查自己</p>
+  <div class="today" id="today"></div>
+</header>
+<main>
+<style>
+.list{display:flex;flex-direction:column;gap:8px}
+.sk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-height:44px}
+.sk .nm{font-weight:700;font-size:16px}
+.sk .lv{font-size:13px;color:var(--mute)}
+.sk .pc{grid-row:1/3;grid-column:2;align-self:center;font-size:14px;font-weight:700;color:var(--pri)}
+.sk .bar{grid-column:1/3;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px}
+.sk .bar i{display:block;height:100%;background:var(--pri);transition:width .3s}
+.sk[aria-current=true]{border-color:var(--pri);background:var(--pri2)}
+.side h2{font-size:14px;color:var(--mute);margin:0 0 10px;font-weight:500}
+.tot{margin-top:14px;font-size:14px;color:var(--mute)}
+</style>
+<aside class="side"><h2>技能清單</h2><div class="list" id="list"></div><p class="tot" id="tot"></p></aside>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.head{padding:22px 24px 0}
+.head .tag{display:inline-block;font-size:13px;font-weight:500;color:var(--pri);background:var(--pri2);border-radius:999px;padding:2px 10px}
+.head h2{margin:8px 0 4px;font-size:clamp(26px,3vw,36px);line-height:1.15;font-weight:900}
+.head p{margin:0;color:var(--mute)}
+.tabs{display:flex;gap:4px;padding:16px 24px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{border:0;background:none;padding:10px 14px;min-height:44px;font-weight:500;color:var(--mute);border-bottom:3px solid transparent;white-space:nowrap}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--pri)}
+.body{padding:22px 24px 26px}
+.pts{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px}
+.pts li{padding:14px 16px;border-left:4px solid var(--pri);background:var(--bg);border-radius:0 8px 8px 0}
+.pts b{display:block;margin-bottom:2px}
+.ex{margin-top:18px;padding:14px 16px;background:var(--amb2);border-radius:10px}
+.ex b{color:var(--amb)}
+.day{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}
+.day:last-child{border-bottom:0}
+.day input{width:22px;height:22px;margin-top:3px;accent-color:var(--pri)}
+.day .d{font-size:13px;font-weight:700;color:var(--pri)}
+.day .t{grid-column:2}
+.day.done .t{color:var(--mute);text-decoration:line-through}
+.q{padding:16px 0;border-bottom:1px solid var(--line)}
+.q:last-of-type{border-bottom:0}
+.q p{margin:0 0 10px;font-weight:700}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{text-align:left;padding:10px 14px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.opt.ok{border-color:var(--pri);background:var(--pri2);color:var(--pri);font-weight:700}
+.opt.no{border-color:var(--bad);background:var(--bad2);color:var(--bad)}
+.why{margin-top:8px;font-size:15px;color:var(--mute)}
+.score{margin-top:14px;font-weight:700}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:500}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:light-dark(#fff,#121614)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+</style>
+<section class="card" aria-live="polite">
+  <div class="head" id="head"></div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="body" id="body"></div>
+</section>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const SK=[
+{id:"rice",nm:"RICE 優先排序",lv:"入門 · 排需求",intro:"用同一把尺比較需求，讓排序有依據，而不是誰聲音大誰先做。",
+ pts:[["公式","RICE 分數 ＝ Reach × Impact × Confidence ÷ Effort"],["Reach 觸及","一段期間內會影響多少人或多少次，例如每季 1,000 位使用者"],["Impact 影響","對單一使用者的影響程度，常用 3／2／1／0.5／0.25 分級"],["Confidence 信心","對以上估計有多少把握，用 100%、80%、50% 表示"],["Effort 成本","需要多少人月，分數越大越難，所以放在分母"]],
+ ex:"Reach 1,000、Impact 2、Confidence 80%、Effort 4 人月 → 1000 × 2 × 0.8 ÷ 4 ＝ 400 分。",
+ plan:["讀懂四個因子，用自己的話各寫一句定義","挑手上 3 個真實需求，各估一次 Reach","替同 3 個需求補上 Impact 與 Confidence","估 Effort 並算出分數，排出順序","拿排序結果和工程師對一次，記下估計落差最大的地方"],
+ qz:[["Reach 2,000、Impact 1、Confidence 50%、Effort 2，RICE 分數是？",["500","1,000","2,000","4,000"],0,"2000 × 1 × 0.5 ÷ 2 ＝ 500。"],
+     ["Effort 為什麼放在分母？",["因為它最不重要","成本越高，同樣效益的優先度應該越低","方便計算","工程師要求的"],1,"效益相同時，花得越多越不划算，所以成本越高分數越低。"],
+     ["對估計很沒把握時，應該怎麼做？",["Confidence 填 100% 以免被砍","調低 Confidence，並安排驗證","不要列入","Impact 填最高"],1,"低信心就誠實調低，並先做驗證把信心提高。"]]},
+{id:"prd",nm:"撰寫 PRD",lv:"入門 · 寫文件",intro:"一份好的 PRD 讓工程、設計、業務對「要做什麼、為什麼做、怎樣算完成」有同一個答案。",
+ pts:[["問題","先寫清楚要解決誰的什麼問題，附上證據"],["目標與指標","成功長什麼樣子？用可量測的指標定義"],["使用者故事","作為〔角色〕，我想要〔功能〕，以便〔價值〕"],["範圍","列出這次要做的，也明確寫出「不做」的部分"],["驗收條件","每個故事都要有可以測試、能判定通過與否的條件"]],
+ ex:"驗收條件範例：「當購物車為空時，結帳按鈕為灰色且不可點擊。」",
+ plan:["找一份公司內的舊 PRD，標出問題、目標、範圍三段","替一個小功能寫一段問題陳述，附 1 個數據或使用者原話","寫 3 則使用者故事","每則故事補 2 條驗收條件","補上「不做什麼」，請一位工程師讀完提問題"],
+ qz:[["下列哪一個最適合當驗收條件？",["介面要好用","載入速度要快","搜尋結果在 2 秒內顯示","使用者會喜歡"],2,"可以量測、能判定通過與否，才是好的驗收條件。"],
+     ["PRD 為什麼要寫「不做什麼」？",["讓文件變長","避免範圍不斷膨脹、減少誤會","法規要求","給主管看"],1,"明確排除項目，能防止需求在開發中途一直加進來。"],
+     ["PRD 最應該先寫哪一段？",["UI 細節","技術架構","要解決的問題與證據","上線日期"],2,"先對齊問題，後面的解法和範圍才有依據。"]]},
+{id:"interview",nm:"使用者訪談",lv:"入門 · 了解使用者",intro:"訪談的目的是挖出真實行為與痛點，而不是請使用者幫你設計產品。",
+ pts:[["問過去，不問假設","「上次你怎麼處理？」比「你會用這個功能嗎？」可靠"],["開放式問題","用「怎麼、什麼、為什麼」開頭，避免是非題"],["不要引導","別說「這個很方便對吧？」，讓對方自己講"],["追問細節","「可以多說一點嗎？」「當時發生什麼事？」"],["多聽少說","訪談者說話時間最好不超過三成"]],
+ ex:"把「你會付費買這個功能嗎？」改成「上次遇到這個問題時，你花了多少時間或錢解決？」",
+ plan:["列出 5 個想驗證的假設","把每個假設改寫成問過去行為的開放式問題","找一位同事模擬訪談 15 分鐘並錄音","重聽錄音，標出自己引導或打斷的地方","訪談一位真實使用者，整理 3 個痛點"],
+ qz:[["哪一題問法最好？",["你會用這個功能嗎？","這個設計很直覺對吧？","上次你遇到這個問題時怎麼處理？","你喜歡藍色還是綠色？"],2,"問過去的具體行為最可靠，假設性問題常得到客套答案。"],
+     ["使用者說「我一定會用」，該怎麼看待？",["直接當成需求","視為弱訊號，追問過去是否真的這樣做","表示產品成功了","寫進 PRD"],1,"對未來的承諾很不可靠，要用過去行為驗證。"],
+     ["訪談中最常見的錯誤是？",["問太多開放式問題","太常追問","自己講太多、引導答案","錄音"],2,"PM 很容易急著介紹產品或引導，反而聽不到真話。"]]},
+{id:"okr",nm:"指標與 OKR",lv:"中階 · 定目標",intro:"好的指標讓團隊知道往哪走；OKR 把方向（O）和可量測的結果（KR）綁在一起。",
+ pts:[["北極星指標","最能代表使用者獲得價值的單一指標，例如每週完成訂單數"],["O 目標","質化、有方向感、能激勵人的一句話"],["KR 關鍵結果","可量測的結果，通常每個 O 搭 2–4 個"],["結果不是任務","「上線新功能」是任務；「新功能週活躍 5,000 人」才是結果"],["虛榮指標","累積註冊數只增不減，看起來漂亮但無法指引決策"]],
+ ex:"O：讓新用戶第一週就上手。KR：首週留存從 30% 提升到 40%；首次完成任務時間從 10 分鐘降到 5 分鐘。",
+ plan:["寫下你產品的北極星指標，說明為什麼是它","把團隊目前的 1 個目標改寫成 O","替這個 O 寫 3 個 KR，檢查是不是「結果」","找出你們報表中 1 個虛榮指標，想替代指標","把 OKR 給同事看，請他挑出最模糊的一條"],
+ qz:[["下列哪一個是 KR 而不是任務？",["上線推薦功能","完成 5 場訪談","付費轉換率從 2% 提升到 3%","重新設計首頁"],2,"KR 描述可量測的結果，其他選項都是要做的事。"],
+     ["為什麼「累積註冊數」常被視為虛榮指標？",["數字太小","只增不減，無法反映使用者是否得到價值","很難計算","老闆不喜歡"],1,"它不會下降，所以無法告訴你產品有沒有變好。"],
+     ["一個 O 通常搭配幾個 KR？",["1 個","2–4 個","10 個以上","不需要"],1,"太少看不出全貌，太多會失焦。"]]},
+{id:"ab",nm:"A/B 測試",lv:"中階 · 做實驗",intro:"A/B 測試用隨機分組比較兩個版本，讓決策靠數據而不是直覺。",
+ pts:[["先寫假設","「把按鈕改成 X，因為 Y，預期 Z 指標上升」"],["一個主要指標","事先決定看哪個指標判勝負，避免事後挑對自己有利的"],["樣本數","事先估算需要多少人，樣本太小結果不可靠"],["不要提早偷看","一看到顯著就停止，會大幅提高誤判機率"],["跑滿完整週期","至少涵蓋一週，避開平日和週末行為差異"]],
+ ex:"假設：結帳頁加上「免運門檻進度條」，因為能降低猶豫，預期結帳轉換率提升 3%。",
+ plan:["找一個你想改的頁面，寫出完整假設句","決定主要指標與 1–2 個護欄指標","用線上樣本數計算器估算需要的人數","寫下停止條件與預計測試天數","回顧一個過去的實驗，檢查是否犯過提早停止的錯"],
+ qz:[["測試第 2 天就顯著了，應該？",["立刻停止並上線","照原計畫跑完預定的樣本和天數","換一個指標","重新開始"],1,"提早停止會大幅提高誤判機率，要照事先計畫跑完。"],
+     ["為什麼要事先決定主要指標？",["報表比較好看","避免事後挑出剛好顯著的指標","系統規定","讓工程師好做"],1,"指標看得越多，總會有一個「碰巧」顯著。"],
+     ["測試至少跑一週的主要原因是？",["工程師需要時間","涵蓋平日與週末的行為差異","老闆要求","省錢"],1,"使用者行為有週期性，只跑幾天容易失真。"]]},
+{id:"sql",nm:"SQL 基礎",lv:"中階 · 自己撈數據",intro:"會基本 SQL，就能自己回答「有多少人」「哪一群比較多」，不用每次排隊等數據團隊。",
+ pts:[["SELECT … FROM","選出要看的欄位與資料表"],["WHERE","篩選條件，例如 WHERE country = 'TW'"],["GROUP BY","分組統計，常搭配 COUNT、SUM、AVG"],["ORDER BY","排序，DESC 為由大到小"],["JOIN","用共同欄位把兩張表接起來，例如用 user_id 接訂單和用戶"]],
+ ex:"SELECT country, COUNT(*) AS users FROM users GROUP BY country ORDER BY users DESC;",
+ plan:["找一個免費線上 SQL 練習環境，跑通第一句 SELECT","練習 WHERE：篩出某一天的訂單","練習 GROUP BY：算每個國家的用戶數","練習 JOIN：把訂單和用戶接起來","用公司真實問題寫一句查詢，請數據同事幫你檢查"],
+ qz:[["要算每個國家的用戶數，需要用到？",["ORDER BY","GROUP BY 搭配 COUNT","JOIN","DELETE"],1,"GROUP BY 分組後用 COUNT 計數。"],
+     ["WHERE 的用途是？",["排序","篩選資料列","合併資料表","建立資料表"],1,"WHERE 用來篩選符合條件的資料。"],
+     ["要把訂單表和用戶表接起來，用？",["JOIN","GROUP BY","LIMIT","WHERE"],0,"JOIN 透過共同欄位合併兩張表。"]]}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let st={plan:{},quiz:{},cur:"rice",tab:"pts"};
+try{const s=JSON.parse(localStorage.getItem("pmLearn")||"null");if(s)st={...st,...s}}catch(e){}
+const save=()=>{try{localStorage.setItem("pmLearn",JSON.stringify(st))}catch(e){}};
+const done=k=>(st.plan[k]||[]).filter(Boolean).length;
+const qok=k=>{const a=st.quiz[k]||{};return SK.find(s=>s.id===k).qz.filter((q,i)=>a[i]===q[2]).length};
+const pct=k=>Math.round((done(k)+qok(k))/8*100);
+function renderList(){
+  $("list").innerHTML=SK.map(s=>`<button class="sk" data-k="${s.id}" aria-current="${st.cur===s.id}"><span class="nm">${esc(s.nm)}</span><span class="pc">${pct(s.id)}%</span><span class="lv">${esc(s.lv)}</span><span class="bar"><i style="width:${pct(s.id)}%"></i></span></button>`).join("");
+  $("list").querySelectorAll(".sk").forEach(b=>b.onclick=()=>{st.cur=b.dataset.k;st.tab="pts";save();render()});
+  const all=SK.reduce((a,s)=>a+done(s.id),0);
+  $("tot").textContent=`已完成 ${all} / ${SK.length*5} 天的練習`;
+  let nxt=null;for(const s of SK){const p=st.plan[s.id]||[];const i=s.plan.findIndex((_,j)=>!p[j]);if(i>-1){nxt={s,i};if(s.id===st.cur)break}}
+  const cs=SK.find(s=>s.id===st.cur),cp=st.plan[cs.id]||[],ci=cs.plan.findIndex((_,j)=>!cp[j]);
+  if(ci>-1)nxt={s:cs,i:ci};
+  $("today").innerHTML=nxt?`今天 15 分鐘：<b>${esc(nxt.s.nm)} 第 ${nxt.i+1} 天</b>｜${esc(nxt.s.plan[nxt.i])}`:"所有計畫都完成了，挑一個技能用真實工作再練一次吧";
+}
+function render(){
+  renderList();
+  const s=SK.find(x=>x.id===st.cur);
+  $("head").innerHTML=`<span class="tag">${esc(s.lv)}</span><h2>${esc(s.nm)}</h2><p>${esc(s.intro)}</p>`;
+  const T=[["pts","重點"],["plan","5 天計畫"],["quiz","小測驗"]];
+  $("tabs").innerHTML=T.map(([k,n])=>`<button class="tab" role="tab" data-t="${k}" aria-selected="${st.tab===k}">${n}${k==="plan"?` ${done(s.id)}/5`:k==="quiz"?` ${qok(s.id)}/3`:""}</button>`).join("");
+  $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{st.tab=b.dataset.t;save();render()});
+  let h="";
+  if(st.tab==="pts"){
+    h=`<ul class="pts">${s.pts.map(([a,b])=>`<li><b>${esc(a)}</b>${esc(b)}</li>`).join("")}</ul><div class="ex"><b>例子</b>　${esc(s.ex)}</div>`;
+  }else if(st.tab==="plan"){
+    const p=st.plan[s.id]||[];
+    h=s.plan.map((t,i)=>`<label class="day${p[i]?" done":""}"><input type="checkbox" data-i="${i}" ${p[i]?"checked":""}><span class="d">第 ${i+1} 天 · 約 15 分鐘</span><span class="t">${esc(t)}</span></label>`).join("");
+  }else{
+    const a=st.quiz[s.id]||{};
+    h=s.qz.map(([q,o,c,w],i)=>{const ans=a[i];return `<div class="q"><p>${i+1}. ${esc(q)}</p><div class="opts">${o.map((x,j)=>{let cl="";if(ans!==undefined){if(j===c)cl="ok";else if(j===ans)cl="no"}return `<button class="opt ${cl}" data-q="${i}" data-o="${j}" ${ans!==undefined?"disabled":""}>${esc(x)}</button>`}).join("")}</div>${ans!==undefined?`<div class="why">${ans===c?"答對了。":"再想想。"}${esc(w)}</div>`:""}</div>`}).join("");
+    const n=Object.keys(a).length;
+    if(n===3)h+=`<p class="score">得分 ${qok(s.id)} / 3</p>`;
+  }
+  h+=`<div class="acts"><button class="btn pri" id="ai">複製 AI 家教提示詞</button>${st.tab==="quiz"?'<button class="btn" id="redo">重新作答</button>':""}</div>`;
+  $("body").innerHTML=h;
+  $("body").querySelectorAll(".day input").forEach(c=>c.onchange=()=>{(st.plan[s.id]=st.plan[s.id]||[])[+c.dataset.i]=c.checked;save();render()});
+  $("body").querySelectorAll(".opt").forEach(b=>b.onclick=()=>{(st.quiz[s.id]=st.quiz[s.id]||{})[+b.dataset.q]=+b.dataset.o;save();render()});
+  const r=$("redo");if(r)r.onclick=()=>{st.quiz[s.id]={};save();render()};
+  $("ai").onclick=()=>copy(`你是資深 PM 導師。我正在學「${s.nm}」，目前進度：5 天計畫完成 ${done(s.id)} 天，小測驗答對 ${qok(s.id)}/3。\n請：\n1. 用我工作中可能遇到的情境，出 1 題實作練習\n2. 等我回答後再給回饋，指出可以改進的地方\n3. 最後給我 1 個明天可以直接用在工作上的小行動\n\n重點複習：\n${s.pts.map(([a,b])=>`- ${a}：${b}`).join("\n")}`,"已複製 AI 家教提示詞");
+}
+function toast(m){const t=$("toast");t.textContent=m;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,1500)}
+async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg)}catch(e){const r=document.createElement("textarea");r.value=txt;document.body.appendChild(r);r.select();try{document.execCommand("copy");toast(msg)}catch(_){toast("請手動選取複製")}r.remove()}}
+if(!SK.some(s=>s.id===st.cur))st.cur="rice";
+render();
+}
+</script>
+</body>
+</html>
